@@ -496,7 +496,7 @@ function transportItem_(row, colsMap, rowId) {
     no = 'TR/' + fmt_(basis, 'yyyyMM') + '/' + ('000' + (rowId - 1)).slice(-3);
   }
 
-  var stampTime = /(\d{1,2}):(\d{2})/.exec(stamp);
+  var stampTime = /(?:\s|T)(\d{1,2})[:.](\d{2})/.exec(stamp);
   var stampJam = stampTime ? ('0' + stampTime[1]).slice(-2) + ':' + stampTime[2] : '';
 
   return {
@@ -528,7 +528,7 @@ function isEmptyTransport_(item) {
 
 function listTransport_() {
   try {
-    var hit = CacheService.getScriptCache().get('hbpa_list');
+    var hit = CacheService.getScriptCache().get('hbpa_list_v2');
     if (hit) return JSON.parse(hit);
   } catch (e) {}
   var read = readAll_('transport');
@@ -538,7 +538,7 @@ function listTransport_() {
     if (!isEmptyTransport_(item)) out.push(item);
   }
   try {
-    CacheService.getScriptCache().put('hbpa_list', JSON.stringify(out), 60);
+    CacheService.getScriptCache().put('hbpa_list_v2', JSON.stringify(out), 60);
   } catch (e) {}
   return out;
 }
@@ -853,7 +853,7 @@ function clearStatsCache_() {
   try {
     var cache = CacheService.getScriptCache();
     cache.remove('hbpa_stats');
-    cache.remove('hbpa_list');
+    cache.remove('hbpa_list_v2');
     colCache_ = {};
   } catch (e) {}
 }
