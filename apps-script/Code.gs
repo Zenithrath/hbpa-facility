@@ -496,12 +496,15 @@ function transportItem_(row, colsMap, rowId) {
     no = 'TR/' + fmt_(basis, 'yyyyMM') + '/' + ('000' + (rowId - 1)).slice(-3);
   }
 
+  var stampTime = /(\d{1,2}):(\d{2})/.exec(stamp);
+  var stampJam = stampTime ? ('0' + stampTime[1]).slice(-2) + ':' + stampTime[2] : '';
+
   return {
     rowId: rowId,
     sig: sig_(row, colsMap, 'transport'),
     noSurat: no,
     timestamp: stamp || tanggal || '-',
-    tglPengajuan: stampDate ? fmt_(stampDate, 'dd/MM/yyyy') : '-',
+    tglPengajuan: stampDate ? fmt_(stampDate, 'dd/MM/yyyy') + (stampJam ? ' ' + stampJam : '') : '-',
     nama: dash_(val_(row, colsMap, 'nama')),
     dept: dash_(val_(row, colsMap, 'dept')),
     ijn: dash_(val_(row, colsMap, 'ijn')),
