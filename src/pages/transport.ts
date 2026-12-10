@@ -151,6 +151,26 @@ export function renderList(): void {
   }
 }
 
+function padTime24(raw: string): string {
+  const m = /^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(AM|PM)?$/i.exec(raw.trim());
+  if (!m) return raw.trim();
+  let h = Number(m[1]);
+  const ap = (m[3] || '').toUpperCase();
+  if (ap === 'PM' && h < 12) h += 12;
+  if (ap === 'AM' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
+}
+
+function dateTimeCellHtml(value: string): string {
+  const text = orDash(value).trim();
+  if (text === '-') return '-';
+  const m = /^(.*?)(?:\s+|T)(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:AM|PM))?)$/i.exec(text);
+  if (!m || !m[1] || !m[2]) return esc(text);
+  const datePart = m[1].trim();
+  const timePart = padTime24(m[2]);
+  return `<div>${esc(datePart)}</div><div class="text-[11px] font-mono text-surface-400">${esc(timePart)}</div>`;
+}
+
 function cell(item: TransportItem, key: TransportKey): string {
   const base = 'px-4 py-3 text-sm text-surface-700';
   if (key === 'status') {
@@ -163,6 +183,9 @@ function cell(item: TransportItem, key: TransportKey): string {
   }
   if (key === 'noSurat' || key === 'nama') {
     return `<td class="px-4 py-3 text-sm font-bold whitespace-nowrap">${esc(orDash(item[key]))}</td>`;
+  }
+  if (key === 'tglJam' || key === 'tglPengajuan') {
+    return `<td class="${base} whitespace-nowrap leading-tight">${dateTimeCellHtml(item[key])}</td>`;
   }
   const wide = key === 'tujuan' || key === 'keperluan' ? ' min-w-44' : ' whitespace-nowrap';
   return `<td class="${base}${wide}">${esc(orDash(item[key]))}</td>`;
@@ -302,7 +325,7 @@ export async function saveCreate(): Promise<void> {
   const body: Record<string, string> = { idemKey: `${Date.now()}-${Math.random()}` };
   for (const [key, value] of Object.entries(patch)) body[key] = value;
   // createRequest_ membaca tglJam; susun dari tanggal + jam seperti update.
-  const jam = body.jam ? String(body.jam) : '';
+  const jam = body.jam ? padTime24(String(body.jam)) : '';
   delete body.jam;
   if (body.tanggal) {
     const d = new Date(`${body.tanggal}T00:00:00`);

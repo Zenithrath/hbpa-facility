@@ -284,14 +284,29 @@ function composeJam_(stamp, jam) {
 function composeJamFromDate_(dateStr, jam) {
   var d = parseDate_(dateStr);
   if (!d) return '';
+  var time = '';
   if (jam) {
-    var jm = /^(\d{1,2}):(\d{2})$/.exec(String(jam));
-    if (jm) d.setHours(Number(jm[1]), Number(jm[2]), 0, 0);
+    var jm = /^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(AM|PM)?$/i.exec(String(jam).trim());
+    if (jm) {
+      var jh = Number(jm[1]);
+      var jap = (jm[3] || '').toUpperCase();
+      if (jap === 'PM' && jh < 12) jh += 12;
+      if (jap === 'AM' && jh === 12) jh = 0;
+      d.setHours(jh, Number(jm[2]), 0, 0);
+      time = ('0' + jh).slice(-2) + ':' + jm[2];
+    } else {
+      time = String(jam).trim();
+    }
   }
-  var time = jam || '';
   if (!time) {
-    var m = /(\d{1,2}):(\d{2})/.exec(String(dateStr));
-    if (m) time = ('0' + m[1]).slice(-2) + ':' + m[2];
+    var m = /(?:\s|T)(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(AM|PM)?/i.exec(String(dateStr));
+    if (m) {
+      var mh = Number(m[1]);
+      var map = (m[3] || '').toUpperCase();
+      if (map === 'PM' && mh < 12) mh += 12;
+      if (map === 'AM' && mh === 12) mh = 0;
+      time = ('0' + mh).slice(-2) + ':' + m[2];
+    }
   }
   return HARI[d.getDay()] + ', ' + fmt_(d, 'dd/MM/yyyy') + (time ? ' ' + time : '');
 }
@@ -496,8 +511,15 @@ function transportItem_(row, colsMap, rowId) {
     no = 'TR/' + fmt_(basis, 'yyyyMM') + '/' + ('000' + (rowId - 1)).slice(-3);
   }
 
-  var stampTime = /(?:\s|T)(\d{1,2})[:.](\d{2})/.exec(stamp);
-  var stampJam = stampTime ? ('0' + stampTime[1]).slice(-2) + ':' + stampTime[2] : '';
+  var stampTime = /(?:\s|T)(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(AM|PM)?/i.exec(stamp);
+  var stampJam = '';
+  if (stampTime) {
+    var sh = Number(stampTime[1]);
+    var sap = (stampTime[3] || '').toUpperCase();
+    if (sap === 'PM' && sh < 12) sh += 12;
+    if (sap === 'AM' && sh === 12) sh = 0;
+    stampJam = ('0' + sh).slice(-2) + ':' + stampTime[2];
+  }
 
   return {
     rowId: rowId,
