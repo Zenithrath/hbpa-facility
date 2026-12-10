@@ -32,7 +32,7 @@ export const CONFIG = {
   ],
 
   /** Jumlah baris per halaman saat memuat daftar permintaan. */
-  PAGE_SIZE: 100,
+  PAGE_SIZE: 1000,
 
   /** Umbral cache di sisi browser (ms). 0 = tidak meng-cache. */
   CACHE_TTL: 60_000,

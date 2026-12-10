@@ -44,13 +44,16 @@ var CONFIG = {
 
   /** Email tujuan + logo untuk lampiran PDF. */
   mail: {
-    to: 'djibril.ranggadeja@gmail.com',
+    to: 'rizal.afianto@hidup-baru.com',
     logoUrl: 'https://hidup-baru.com/wp-content/uploads/2023/04/cropped-HBPA.png',
     logoDriveId: ''   // isi ID file Drive kalau logo tidak termuat dari URL
   },
 
   /** Umbral cache statistik di server (detik). */
-  statsCacheSec: 180
+  statsCacheSec: 180,
+
+  /** Batas panjang JSON dokumen DR/CK yang dikirim lewat query string. */
+  MAX_DOC_BYTES: 50000
 };
 
 /** Status yang sah. Nilai lama (Approved/Completed/Done) dinormalkan ke sini. */
@@ -255,8 +258,9 @@ function parseDate_(value) {
   if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
   m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (m) {
-    var a = +m[1], b = +m[2], mon = a, day = b;
-    if (a > 12 && b <= 12) { mon = b; day = a; }
+    // Spreadsheet memakai locale in_ID (dd/MM/yyyy). Hanya tukar ke MM/dd/yyyy jika bulan > 12.
+    var a = +m[1], b = +m[2], day = a, mon = b;
+    if (b > 12 && a <= 12) { mon = a; day = b; }
     if (mon < 1 || mon > 12 || day < 1 || day > 31) return null;
     return new Date(+m[3], mon - 1, day);
   }
@@ -326,7 +330,7 @@ var COLS = {
 
   inventaris: {
     fields: [
-      { key: 'no',               aliases: ['no', 'nomor', 'nodok', 'nodokumen', 'nomordokumen'], col: 1 },
+      { key: 'no',               aliases: ['no', 'nomor', 'nodok', 'nodokumen', 'nomordokumen'], create: 'NO' },
       { key: 'nama',             aliases: ['nama', 'namapeminjam'], contains: ['nama'] },
       { key: 'kontak',           aliases: ['kontak', 'nomerkontak', 'hp', 'nohp'], contains: ['kontak'] },
       { key: 'tglPinjam',        aliases: ['tglpeminjaman', 'tglpinjam', 'peminjaman'], contains: ['peminjaman'] },
@@ -502,7 +506,7 @@ function transportItem_(row, colsMap, rowId) {
     dept: dash_(val_(row, colsMap, 'dept')),
     ijn: dash_(val_(row, colsMap, 'ijn')),
     tujuan: dash_(val_(row, colsMap, 'tujuan')),
-    tglJam: dash_(val_(row, colsMap, 'tglJam')),
+    tglJam: dash_(val_(row, colsMap, 'tglJam') || tanggal),
     tanggal: tanggal || '-',
     nopol: dash_(val_(row, colsMap, 'nopol')),
     keperluan: dash_(val_(row, colsMap, 'keperluan')),
@@ -557,7 +561,7 @@ function getRequests_(param) {
   list.sort(function (a, b) { return b.rowId - a.rowId; });
 
   var page = Math.max(1, parseInt(param.page, 10) || 1);
-  var pageSize = Math.min(10, Math.max(1, parseInt(param.pageSize, 10) || 10));
+  var pageSize = Math.min(1000, Math.max(1, parseInt(param.pageSize, 10) || 100));
   var total = list.length;
   var start = (page - 1) * pageSize;
 
@@ -647,6 +651,7 @@ function missingFields_(key) {
   var missing = [];
   spec.fields.forEach(function (f) {
     if (f.key === 'no' || f.optional) return;
+    if (key === 'transport' && f.key === 'tglJam' && colsMap.fields.tanggal) return;
     if (!colsMap.fields[f.key]) missing.push(f.key);
   });
   return missing;
@@ -692,6 +697,7 @@ function createRequest_(body) {
     }
 
     put('timestamp', new Date());
+    if (body.noSurat || body.no) put('no', String(body.noSurat || body.no).trim());
     put('nama', String(body.nama).trim());
     put('dept', String(body.dept || '-').trim());
     put('ijn', String(body.ijn || '-').trim());
@@ -784,6 +790,8 @@ function updateRequest_(body) {
       var col = colsMap.fields[k];
       if (col) {
         out[col - 1] = patch[k];
+      } else if (k === 'tglJam' && colsMap.fields.tanggal) {
+        // Sheet memakai kolom TANGGAL (tanpa HARI/TANGGAL/JAM), tidak perlu warning.
       } else if (!optional[k]) {
         missing.push(k);
       }
@@ -1748,10 +1756,10 @@ function drPdfForRow_(rowId) {
     }
   }
 
-  if (link && read.colsMap.fields.linkPdf) {
+  if (link && read.colsMap.fields.linkpdf) {
     for (var k = 0; k < sourceRows.length; k++) {
       try {
-        sheet_('dr').getRange(sourceRows[k].rowId, read.colsMap.fields.linkPdf).setValue(link);
+        sheet_('dr').getRange(sourceRows[k].rowId, read.colsMap.fields.linkpdf).setValue(link);
       } catch (e3) {
         Logger.log('Link PDF gagal ditulis ke baris ' + sourceRows[k].rowId + ': ' + e3);
       }
